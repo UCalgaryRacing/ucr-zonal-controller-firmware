@@ -137,23 +137,23 @@ static void eth_msp_init(void)
     __HAL_RCC_ETH1MAC_RELEASE_RESET();
 }
 
-uint32_t eth_drv_mac_ref_clk_transitions(void)
+/*
+ * Count level changes on an input pin over a fixed window. The pin is put in
+ * its ETH alternate function; IDR still reflects the input level. The switch's
+ * 25 MHz crystal is independent of the MCU clock, so even a sample rate near
+ * 50 MHz drifts across the waveform and sees edges.
+ */
+static uint32_t eth_pin_transitions(GPIO_TypeDef *port, uint32_t pin)
 {
     uint32_t transitions = 0U;
     uint32_t prev;
 
-    /* Pin in its ETH alternate function; IDR still reflects the input level */
-    __HAL_RCC_GPIOA_CLK_ENABLE();
-    eth_gpio_af(ETH_RMII_REF_CLK_GPIO_Port, ETH_RMII_REF_CLK_Pin);
+    eth_gpio_af(port, pin);
 
-    /*
-     * The switch's 25 MHz crystal is independent of the MCU clock, so even a
-     * sample rate near 50 MHz drifts across the waveform and sees edges.
-     */
-    prev = ETH_RMII_REF_CLK_GPIO_Port->IDR & ETH_RMII_REF_CLK_Pin;
+    prev = port->IDR & pin;
     for (uint32_t i = 0; i < 20000U; i++)
     {
-        uint32_t now = ETH_RMII_REF_CLK_GPIO_Port->IDR & ETH_RMII_REF_CLK_Pin;
+        uint32_t now = port->IDR & pin;
         if (now != prev)
         {
             transitions++;
@@ -161,6 +161,23 @@ uint32_t eth_drv_mac_ref_clk_transitions(void)
         }
     }
     return transitions;
+}
+
+uint32_t eth_drv_mac_ref_clk_transitions(void)
+{
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    return eth_pin_transitions(ETH_RMII_REF_CLK_GPIO_Port, ETH_RMII_REF_CLK_Pin);
+}
+
+void eth_drv_mac_sample_rmii_inputs(eth_mac_rmii_activity_t *act)
+{
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+
+    act->ref_clk_pa1 = eth_pin_transitions(ETH_RMII_REF_CLK_GPIO_Port, ETH_RMII_REF_CLK_Pin);
+    act->crs_dv_pa7  = eth_pin_transitions(ETH_RMII_CRS_DV_GPIO_Port,  ETH_RMII_CRS_DV_Pin);
+    act->rxd0_pc4    = eth_pin_transitions(ETH_RMII_RXD0_GPIO_Port,    ETH_RMII_RXD0_Pin);
+    act->rxd1_pc5    = eth_pin_transitions(ETH_RMII_RXD1_GPIO_Port,    ETH_RMII_RXD1_Pin);
 }
 
 static void eth_rx_desc_arm(uint32_t idx)

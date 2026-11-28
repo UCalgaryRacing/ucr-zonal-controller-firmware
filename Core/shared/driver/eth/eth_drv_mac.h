@@ -50,6 +50,17 @@ uint32_t eth_drv_mac_ref_clk_transitions(void);
 
 #define ETH_MAC_REF_CLK_MIN_TRANSITIONS   64U   /* below this, treat REF_CLK as absent */
 
+/* Edge counts on every RMII input driven by the switch (bring-up diagnostics). */
+typedef struct
+{
+    uint32_t ref_clk_pa1;   /* should be the only one toggling at idle (50 MHz) */
+    uint32_t crs_dv_pa7;    /* idle low unless frames arrive */
+    uint32_t rxd0_pc4;
+    uint32_t rxd1_pc5;
+} eth_mac_rmii_activity_t;
+
+void eth_drv_mac_sample_rmii_inputs(eth_mac_rmii_activity_t *act);
+
 status_t eth_drv_mac_init(const uint8_t mac_addr[ETH_MAC_ADDR_LEN], eth_mac_rx_notify_t rx_notify);
 
 /*

@@ -160,7 +160,8 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
      * RMII clock-select setting before giving up.
      */
     osDelay(2U);
-    g_diag.refclk_transitions = eth_drv_mac_ref_clk_transitions();
+    eth_drv_mac_sample_rmii_inputs(&g_diag.rmii_inputs);
+    g_diag.refclk_transitions = g_diag.rmii_inputs.ref_clk_pa1;
     if (g_diag.refclk_transitions < ETH_MAC_REF_CLK_MIN_TRANSITIONS)
     {
         bool strapped_sel = (g_diag.xmii_ctrl_1_strap & LAN937X_PORT_RMII_CLK_SEL) != 0U;
@@ -168,7 +169,8 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
         if (eth_drv_lan937x_set_rmii_clk_sel(!strapped_sel) == OK)
         {
             osDelay(2U);
-            g_diag.refclk_transitions_alt = eth_drv_mac_ref_clk_transitions();
+            eth_drv_mac_sample_rmii_inputs(&g_diag.rmii_inputs_alt);
+            g_diag.refclk_transitions_alt = g_diag.rmii_inputs_alt.ref_clk_pa1;
             if (g_diag.refclk_transitions_alt >= ETH_MAC_REF_CLK_MIN_TRANSITIONS)
             {
                 g_diag.rmii_clk_sel_toggled = true;

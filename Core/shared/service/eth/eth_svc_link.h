@@ -31,6 +31,7 @@
 #include <stdbool.h>
 #include "com_typ_common.h"
 #include "eth_svc_link_ids.h"
+#include "eth_drv_mac.h"
 
 #define ETH_LINK_ETHERTYPE              0x88B5U
 #define ETH_LINK_PROTOCOL_VERSION       1U
@@ -157,6 +158,8 @@ typedef struct
     uint32_t refclk_transitions;         /* PA1 edges seen with strap/default clock select */
     uint32_t refclk_transitions_alt;     /* PA1 edges seen after toggling RMII_CLK_SEL (0 if not tried) */
     bool     rmii_clk_sel_toggled;       /* true if toggling RMII_CLK_SEL was needed and kept */
+    eth_mac_rmii_activity_t rmii_inputs;     /* all switch->MCU RMII lines, strap clock select */
+    eth_mac_rmii_activity_t rmii_inputs_alt; /* same, with RMII_CLK_SEL toggled (if tried) */
     status_t mac_status;                 /* eth_drv_mac_init() return value */
 } eth_link_diag_t;
 
