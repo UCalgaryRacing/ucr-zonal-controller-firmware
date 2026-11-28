@@ -31,6 +31,7 @@
 #include "task_can_classic_tx.h"
 #include "task_can_classic_rx.h"
 #include "task_manager.h"
+#include "task_eth.h"
 
 /* USER CODE END Includes */
 
@@ -135,6 +136,13 @@ const osThreadAttr_t VeryFastTask_attributes = {
   .priority = (osPriority_t) osPriorityBelowNormal,
 };
 /* USER CODE BEGIN PV */
+/* Definitions for EthTask (inter-controller 100BASE-T1 link) */
+osThreadId_t EthTaskHandle;
+const osThreadAttr_t EthTask_attributes = {
+  .name = "EthTask",
+  .stack_size = 512 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
 /* Definitions for Can1TxQueue */
 
 uint32_t captureValue = 0;
@@ -196,6 +204,7 @@ void StartManagerTask(void *argument);
 void StartVeryFastTask(void *argument);
 
 /* USER CODE BEGIN PFP */
+void StartEthTask(void *argument);
 
 /* USER CODE END PFP */
 
@@ -320,6 +329,7 @@ int main(void)
   VeryFastTaskHandle = osThreadNew(StartVeryFastTask, NULL, &VeryFastTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
+  EthTaskHandle = osThreadNew(StartEthTask, NULL, &EthTask_attributes);
   /* add threads, ... */
   /* USER CODE END RTOS_THREADS */
 
@@ -1519,6 +1529,20 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+/**
+  * @brief  Function implementing the EthTask thread.
+  * @param  argument: Not used
+  * @retval None
+  */
+void StartEthTask(void *argument)
+{
+  task_eth_init();
+  for(;;)
+  {
+    task_eth_loop();
+  }
+}
 
 /* USER CODE END 4 */
 

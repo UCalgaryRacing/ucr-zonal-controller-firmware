@@ -338,6 +338,10 @@
 									<listOptionValue builtIn="false" value="../Core/shared/driver/prm"/>
 									<listOptionValue builtIn="false" value="../Core/shared/service/prm"/>
 									<listOptionValue builtIn="false" value="../Core/shared/config/instrumentation"/>
+									<listOptionValue builtIn="false" value="../Core/shared/driver/eth"/>
+									<listOptionValue builtIn="false" value="../Core/shared/service/eth"/>
+									<listOptionValue builtIn="false" value="../Core/shared/config/eth"/>
+									<listOptionValue builtIn="false" value="../Core/controllers/front_controller/config/eth"/>
 								</option>
 								<inputType id="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c.1322761194" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c"/>
 							</tool>
@@ -484,6 +488,10 @@
 									<listOptionValue builtIn="false" value="../Core/shared/config/instrumentation"/>
 									<listOptionValue builtIn="false" value="../Core/controllers/rear_controller/config/prm"/>
 									<listOptionValue builtIn="false" value="../Core/shared/service/prm"/>
+									<listOptionValue builtIn="false" value="../Core/shared/driver/eth"/>
+									<listOptionValue builtIn="false" value="../Core/shared/service/eth"/>
+									<listOptionValue builtIn="false" value="../Core/shared/config/eth"/>
+									<listOptionValue builtIn="false" value="../Core/controllers/rear_controller/config/eth"/>
 								</option>
 								<inputType id="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c.1799304516" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.tool.c.compiler.input.c"/>
 							</tool>
