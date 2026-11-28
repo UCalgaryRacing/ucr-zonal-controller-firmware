@@ -2,6 +2,7 @@
 #include "eth_config.h"
 #include "eth_drv_mac.h"
 #include "eth_drv_lan937x.h"
+#include "eth_drv_lan937x_regs.h"
 
 #include "cmsis_os2.h"
 #include "stm32h7xx_hal.h"
@@ -30,6 +31,7 @@ static uint16_t g_tx_seq;
 static eth_link_rx_cb_t g_handlers[ETH_LINK_NUM_MSG_IDS];
 static eth_link_peer_t g_peers[ETH_NODE_ID_MAX + 1U];
 static eth_link_stats_t g_stats;
+static eth_link_diag_t g_diag;
 
 static bool g_t1_link_up;
 static bool g_t1_master;
@@ -103,6 +105,11 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
     status_t st;
 
     g_ready = false;
+    {
+        uint32_t attempts = g_diag.attempts + 1U;
+        memset(&g_diag, 0, sizeof(g_diag));
+        g_diag.attempts = attempts;
+    }
     g_rx_thread = (osThreadId_t)rx_thread;
     g_rx_thread_flag = rx_thread_flag;
 
@@ -111,7 +118,7 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
         g_tx_mutex = osMutexNew(NULL);
         if (g_tx_mutex == NULL)
         {
-            g_init_result = ETH_LINK_INIT_ERR_RTOS;
+            g_diag.result = g_init_result = ETH_LINK_INIT_ERR_RTOS;
             return g_init_result;
         }
     }
@@ -120,7 +127,7 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
     st = eth_drv_lan937x_power_up();
     if (st != OK)
     {
-        g_init_result = (st == ERROR_NOT_SUPPORTED) ? ETH_LINK_INIT_ERR_SWITCH_ID
+        g_diag.result = g_init_result = (st == ERROR_NOT_SUPPORTED) ? ETH_LINK_INIT_ERR_SWITCH_ID
                                                     : ETH_LINK_INIT_ERR_SWITCH_SPI;
         return g_init_result;
     }
@@ -128,21 +135,64 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
     /* 2. Switch config (also unlocks internal PHY access), then T1 role */
     if (eth_drv_lan937x_configure() != OK)
     {
-        g_init_result = ETH_LINK_INIT_ERR_SWITCH_CFG;
+        g_diag.result = g_init_result = ETH_LINK_INIT_ERR_SWITCH_CFG;
         return g_init_result;
     }
 
     if (eth_drv_lan937x_set_t1_role(ETH_CONFIG_T1_LINK_PORT, ETH_CONFIG_T1_LINK_MASTER) != OK)
     {
-        g_init_result = ETH_LINK_INIT_ERR_T1_ROLE;
+        g_diag.result = g_init_result = ETH_LINK_INIT_ERR_T1_ROLE;
         return g_init_result;
     }
 
-    /* 3. MCU MAC - REF_CLK is now running */
-    eth_link_make_mac(g_own_mac);
-    if (eth_drv_mac_init(g_own_mac, eth_link_rx_isr) != OK)
     {
-        g_init_result = ETH_LINK_INIT_ERR_MAC;
+        const lan937x_info_t *info = eth_drv_lan937x_get_info();
+        g_diag.switch_chip_id    = info->chip_id;
+        g_diag.switch_chip_rev   = info->chip_rev;
+        g_diag.switch_strap_val  = info->strap_val;
+        g_diag.xmii_ctrl_0_strap = info->host_port_xmii_ctrl_0_strap;
+        g_diag.xmii_ctrl_1_strap = info->host_port_xmii_ctrl_1_strap;
+    }
+
+    /*
+     * 3. The STM32 ETH DMA cannot leave reset without the 50 MHz RMII REF_CLK
+     * from the switch. Check for it first; if absent, try the switch's other
+     * RMII clock-select setting before giving up.
+     */
+    osDelay(2U);
+    g_diag.refclk_transitions = eth_drv_mac_ref_clk_transitions();
+    if (g_diag.refclk_transitions < ETH_MAC_REF_CLK_MIN_TRANSITIONS)
+    {
+        bool strapped_sel = (g_diag.xmii_ctrl_1_strap & LAN937X_PORT_RMII_CLK_SEL) != 0U;
+
+        if (eth_drv_lan937x_set_rmii_clk_sel(!strapped_sel) == OK)
+        {
+            osDelay(2U);
+            g_diag.refclk_transitions_alt = eth_drv_mac_ref_clk_transitions();
+            if (g_diag.refclk_transitions_alt >= ETH_MAC_REF_CLK_MIN_TRANSITIONS)
+            {
+                g_diag.rmii_clk_sel_toggled = true;
+            }
+            else
+            {
+                (void)eth_drv_lan937x_set_rmii_clk_sel(strapped_sel);
+            }
+        }
+    }
+    (void)eth_drv_lan937x_get_host_xmii(&g_diag.xmii_ctrl_0_final, &g_diag.xmii_ctrl_1_final);
+
+    if ((g_diag.refclk_transitions < ETH_MAC_REF_CLK_MIN_TRANSITIONS) && !g_diag.rmii_clk_sel_toggled)
+    {
+        g_diag.result = g_init_result = ETH_LINK_INIT_ERR_NO_REFCLK;
+        return g_init_result;
+    }
+
+    /* 4. MCU MAC */
+    eth_link_make_mac(g_own_mac);
+    g_diag.mac_status = eth_drv_mac_init(g_own_mac, eth_link_rx_isr);
+    if (g_diag.mac_status != OK)
+    {
+        g_diag.result = g_init_result = ETH_LINK_INIT_ERR_MAC;
         return g_init_result;
     }
 
@@ -156,7 +206,7 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
     g_last_heartbeat_ms = 0U;
     g_last_link_poll_ms = 0U;
 
-    g_init_result = ETH_LINK_INIT_OK;
+    g_diag.result = g_init_result = ETH_LINK_INIT_OK;
     g_ready = true;
     return g_init_result;
 }
@@ -416,6 +466,11 @@ const eth_link_peer_t *eth_svc_link_get_peer(uint8_t node_id)
 const eth_link_stats_t *eth_svc_link_get_stats(void)
 {
     return &g_stats;
+}
+
+const eth_link_diag_t *eth_svc_link_get_diag(void)
+{
+    return &g_diag;
 }
 
 eth_link_init_result_t eth_svc_link_get_init_result(void)

@@ -41,6 +41,15 @@ typedef struct
 /* Called from ISR context when one or more frames have been received. */
 typedef void (*eth_mac_rx_notify_t)(void);
 
+/*
+ * Check for the 50 MHz RMII REF_CLK on PA1 by sampling the pin. Returns the
+ * number of level transitions seen in a fixed sample window (0 = no clock).
+ * Safe to call before eth_drv_mac_init().
+ */
+uint32_t eth_drv_mac_ref_clk_transitions(void);
+
+#define ETH_MAC_REF_CLK_MIN_TRANSITIONS   64U   /* below this, treat REF_CLK as absent */
+
 status_t eth_drv_mac_init(const uint8_t mac_addr[ETH_MAC_ADDR_LEN], eth_mac_rx_notify_t rx_notify);
 
 /*

@@ -371,6 +371,7 @@ void eth_drv_lan937x_power_down(void)
 status_t eth_drv_lan937x_configure(void)
 {
     status_t st;
+    uint8_t xmii0;
     uint8_t xmii1;
 
     /* Unlock internal PHY register access and route it through the SPI
@@ -391,10 +392,10 @@ status_t eth_drv_lan937x_configure(void)
      * forced to RMII here regardless of straps, and the strapped value is
      * recorded in g_info.host_port_xmii_ctrl_1 for diagnostics.
      */
-    st = eth_drv_lan937x_read8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_1),
-                               &xmii1);
+    st = eth_drv_lan937x_get_host_xmii(&xmii0, &xmii1);
     if (st != OK) return st;
-    g_info.host_port_xmii_ctrl_1 = xmii1;
+    g_info.host_port_xmii_ctrl_0_strap = xmii0;
+    g_info.host_port_xmii_ctrl_1_strap = xmii1;
 
     if ((xmii1 & LAN937X_PORT_MII_SEL_MASK) != LAN937X_PORT_RMII_SEL)
     {
@@ -423,6 +424,25 @@ status_t eth_drv_lan937x_configure(void)
 
     /* Start the switch fabric */
     return lan937x_rmw8(LAN937X_REG_SW_OPERATION, LAN937X_SW_START, LAN937X_SW_START);
+}
+
+status_t eth_drv_lan937x_set_rmii_clk_sel(bool set)
+{
+    return lan937x_rmw8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_1),
+                        LAN937X_PORT_RMII_CLK_SEL, set ? LAN937X_PORT_RMII_CLK_SEL : 0U);
+}
+
+status_t eth_drv_lan937x_get_host_xmii(uint8_t *ctrl_0, uint8_t *ctrl_1)
+{
+    status_t st;
+
+    if ((ctrl_0 == NULL) || (ctrl_1 == NULL))
+    {
+        return ERROR_INVALID_PARAM;
+    }
+    st = eth_drv_lan937x_read8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_0), ctrl_0);
+    if (st != OK) return st;
+    return eth_drv_lan937x_read8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_1), ctrl_1);
 }
 
 status_t eth_drv_lan937x_set_t1_role(uint8_t port, bool master)

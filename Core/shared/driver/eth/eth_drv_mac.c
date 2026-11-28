@@ -137,6 +137,32 @@ static void eth_msp_init(void)
     __HAL_RCC_ETH1MAC_RELEASE_RESET();
 }
 
+uint32_t eth_drv_mac_ref_clk_transitions(void)
+{
+    uint32_t transitions = 0U;
+    uint32_t prev;
+
+    /* Pin in its ETH alternate function; IDR still reflects the input level */
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    eth_gpio_af(ETH_RMII_REF_CLK_GPIO_Port, ETH_RMII_REF_CLK_Pin);
+
+    /*
+     * The switch's 25 MHz crystal is independent of the MCU clock, so even a
+     * sample rate near 50 MHz drifts across the waveform and sees edges.
+     */
+    prev = ETH_RMII_REF_CLK_GPIO_Port->IDR & ETH_RMII_REF_CLK_Pin;
+    for (uint32_t i = 0; i < 20000U; i++)
+    {
+        uint32_t now = ETH_RMII_REF_CLK_GPIO_Port->IDR & ETH_RMII_REF_CLK_Pin;
+        if (now != prev)
+        {
+            transitions++;
+            prev = now;
+        }
+    }
+    return transitions;
+}
+
 static void eth_rx_desc_arm(uint32_t idx)
 {
     eth_dma_desc_t *d = &g_rx_desc[idx];

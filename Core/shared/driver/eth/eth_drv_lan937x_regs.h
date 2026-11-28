@@ -76,6 +76,8 @@
 #define LAN937X_PORT_MII_RX_FLOW_CTRL       (1U << 3)
 
 #define LAN937X_REG_PORT_XMII_CTRL_1        0x0301U
+#define LAN937X_PORT_RMII_CLK_SEL           (1U << 7)   /* RMII reference clock select (strap default) */
+#define LAN937X_PORT_MII_MAC_MODE           (1U << 2)   /* MII/RMII: 0 = PHY mode, 1 = MAC mode (strap default) */
 #define LAN937X_PORT_MII_SEL_MASK           (0x3U)
 #define LAN937X_PORT_RGMII_SEL              (0x0U)
 #define LAN937X_PORT_RMII_SEL               (0x1U)

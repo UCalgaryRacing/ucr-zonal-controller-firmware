@@ -56,7 +56,8 @@ typedef enum
     ETH_LINK_INIT_ERR_SWITCH_ID,    /* unexpected chip ID */
     ETH_LINK_INIT_ERR_SWITCH_CFG,   /* switch configuration failed */
     ETH_LINK_INIT_ERR_T1_ROLE,      /* could not set T1 master/slave */
-    ETH_LINK_INIT_ERR_MAC,          /* MCU MAC init failed (no RMII REF_CLK?) */
+    ETH_LINK_INIT_ERR_NO_REFCLK,    /* no 50 MHz RMII REF_CLK on PA1 from the switch */
+    ETH_LINK_INIT_ERR_MAC,          /* MCU MAC init failed even though REF_CLK toggles */
     ETH_LINK_INIT_ERR_RTOS          /* mutex allocation failed */
 } eth_link_init_result_t;
 
@@ -140,5 +141,25 @@ const eth_link_peer_t *eth_svc_link_get_peer(uint8_t node_id);
 const eth_link_stats_t *eth_svc_link_get_stats(void);
 
 eth_link_init_result_t eth_svc_link_get_init_result(void);
+
+/* Bring-up diagnostics from the most recent init attempt (read in the debugger). */
+typedef struct
+{
+    uint32_t attempts;
+    eth_link_init_result_t result;
+    uint32_t switch_chip_id;
+    uint8_t  switch_chip_rev;
+    uint32_t switch_strap_val;           /* REG_SW_CFG_STRAP_VAL */
+    uint8_t  xmii_ctrl_0_strap;          /* port 6 XMII_CTRL_0 before firmware writes */
+    uint8_t  xmii_ctrl_1_strap;          /* port 6 XMII_CTRL_1 before firmware writes */
+    uint8_t  xmii_ctrl_0_final;
+    uint8_t  xmii_ctrl_1_final;
+    uint32_t refclk_transitions;         /* PA1 edges seen with strap/default clock select */
+    uint32_t refclk_transitions_alt;     /* PA1 edges seen after toggling RMII_CLK_SEL (0 if not tried) */
+    bool     rmii_clk_sel_toggled;       /* true if toggling RMII_CLK_SEL was needed and kept */
+    status_t mac_status;                 /* eth_drv_mac_init() return value */
+} eth_link_diag_t;
+
+const eth_link_diag_t *eth_svc_link_get_diag(void);
 
 #endif /* SERVICE_ETH_SVC_LINK_H_ */
