@@ -36,7 +36,7 @@ typedef struct
     uint8_t  chip_rev;
     uint8_t  host_port_xmii_ctrl_0_strap;  /* port 6 XMII_CTRL_0 as strapped (before any write) */
     uint8_t  host_port_xmii_ctrl_1_strap;  /* port 6 XMII_CTRL_1 as strapped (before any write) */
-    uint32_t strap_val;
+    uint32_t strap_val;                    /* latched straps, LAN937X_STRAP_* bits */
 } lan937x_info_t;
 
 /* Power up, reset and identify the switch. Leaves the switch stopped. */
@@ -53,12 +53,6 @@ status_t eth_drv_lan937x_configure(void);
  * link training. Both ends of a T1 link must use opposite roles.
  */
 status_t eth_drv_lan937x_set_t1_role(uint8_t port, bool master);
-
-/*
- * Set/clear the RMII clock-select bit on the host port (XMII_CTRL_1 bit 7).
- * Used by the link service to recover when no 50 MHz REFCLK is seen.
- */
-status_t eth_drv_lan937x_set_rmii_clk_sel(bool set);
 
 /* Read the host port's current XMII_CTRL_0/1 registers. */
 status_t eth_drv_lan937x_get_host_xmii(uint8_t *ctrl_0, uint8_t *ctrl_1);

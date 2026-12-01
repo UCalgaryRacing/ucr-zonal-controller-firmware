@@ -9,8 +9,7 @@
 /*============================================================================*/
 
 #define LAN937X_SPI_TIMEOUT_MS          10U
-#define LAN937X_SUPPLY_SETTLE_MS        10U
-#define LAN937X_RESET_ASSERT_MS         10U
+#define LAN937X_SUPPLY_SETTLE_MS        10U     /* > 4 ms strap hold after supplies (DS Table 5-12) */
 #define LAN937X_POR_TIMEOUT_MS          200U
 #define LAN937X_VPHY_TIMEOUT_MS         5U
 #define LAN937X_T1_PWRDN_HOLD_MS        5U
@@ -278,8 +277,11 @@ status_t eth_drv_lan937x_phy_write(uint8_t port, uint8_t reg, uint16_t value)
 /*
  * Configure the switch control pins here rather than relying on CubeMX, so the
  * driver works regardless of what the .ioc assigns to them. Output levels are
- * latched before the pins become outputs so they never glitch: CS deselected
- * (high), reset asserted (low), both supplies off (low).
+ * latched before the pins become outputs so they never glitch.
+ *
+ * Every MCU-driven input of the switch is held LOW while it is unpowered:
+ * "Do not drive input signals without power supplied to the device"
+ * (DS00003110G section 5.6.4). CS is only raised once the rails are up.
  */
 static void lan937x_gpio_init(void)
 {
@@ -289,7 +291,7 @@ static void lan937x_gpio_init(void)
     __HAL_RCC_GPIOH_CLK_ENABLE();
     __HAL_RCC_GPIOI_CLK_ENABLE();
 
-    HAL_GPIO_WritePin(ETH_SW_CS_GPIO_Port, ETH_SW_CS_Pin, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(ETH_SW_CS_GPIO_Port, ETH_SW_CS_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(ETH_SW_RESET_GPIO_Port, ETH_SW_RESET_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(ETH_SW_3V3_EN_GPIO_Port, ETH_SW_3V3_EN_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(ETH_SW_1V1_EN_GPIO_Port, ETH_SW_1V1_EN_Pin, GPIO_PIN_RESET);
@@ -314,17 +316,20 @@ status_t eth_drv_lan937x_power_up(void)
     uint32_t id = 0;
     status_t st = ERROR_TIMEOUT;
 
-    /* Pins as outputs, held in reset and deselected while supplies come up */
+    /* Pins as outputs; reset asserted, CS low while unpowered */
     lan937x_gpio_init();
 
-    /* I/O rail first, then core rail */
+    /*
+     * Both rails together: there is no sequencing requirement, but every
+     * supply must reach its operating level within tpon = 5 ms
+     * (DS00003110G Table 5-14).
+     */
     HAL_GPIO_WritePin(ETH_SW_3V3_EN_GPIO_Port, ETH_SW_3V3_EN_Pin, GPIO_PIN_SET);
-    lan937x_sleep_ms(LAN937X_SUPPLY_SETTLE_MS);
     HAL_GPIO_WritePin(ETH_SW_1V1_EN_GPIO_Port, ETH_SW_1V1_EN_Pin, GPIO_PIN_SET);
     lan937x_sleep_ms(LAN937X_SUPPLY_SETTLE_MS);
 
-    /* Straps are latched on the rising edge of RESET_N */
-    lan937x_sleep_ms(LAN937X_RESET_ASSERT_MS);
+    /* Powered: deselect, then release reset (straps latch on the rising edge) */
+    lan937x_cs(false);
     HAL_GPIO_WritePin(ETH_SW_RESET_GPIO_Port, ETH_SW_RESET_Pin, GPIO_PIN_SET);
     g_powered = true;
 
@@ -357,7 +362,8 @@ status_t eth_drv_lan937x_power_up(void)
 
 void eth_drv_lan937x_power_down(void)
 {
-    lan937x_cs(false);
+    /* Drive every switch input low before its supplies go away */
+    HAL_GPIO_WritePin(ETH_SW_CS_GPIO_Port, ETH_SW_CS_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(ETH_SW_RESET_GPIO_Port, ETH_SW_RESET_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(ETH_SW_1V1_EN_GPIO_Port, ETH_SW_1V1_EN_Pin, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(ETH_SW_3V3_EN_GPIO_Port, ETH_SW_3V3_EN_Pin, GPIO_PIN_RESET);
@@ -384,25 +390,29 @@ status_t eth_drv_lan937x_configure(void)
                        LAN937X_VPHY_SPI_INDIRECT_ENABLE);
     if (st != OK) return st;
 
+    /* CLK125 / CLKO_25M are unused (their pins are only cascade straps) and are
+     * enabled by default - stop them toggling into the strap resistors. */
+    st = lan937x_rmw8(LAN937X_REG_GLB_OUT_CLK_CTL,
+                      LAN937X_CLK125_DISABLE | LAN937X_CLK25_DISABLE,
+                      LAN937X_CLK125_DISABLE | LAN937X_CLK25_DISABLE);
+    if (st != OK) return st;
+
     /*
-     * Host port (6): RMII, 100 Mbit/s full duplex, no tail tag.
-     * The board straps select the interface (RGMII1_MODE[1:0]), PHY mode
-     * (MII1_PHY_MODE) and speed. In RMII PHY mode the switch sources the
-     * 50 MHz REFCLK that the STM32 ETH MAC needs. The interface select is
-     * forced to RMII here regardless of straps, and the strapped value is
-     * recorded in g_info.host_port_xmii_ctrl_1 for diagnostics.
+     * Host port (6): RMII Clock mode (switch drives the 50 MHz REFCLK on
+     * REFCLKO_1, which the STM32 ETH MAC requires), 100 Mbit/s full duplex,
+     * no tail tag. The straps should already select this; it is enforced here
+     * so the link does not depend on strap resistors. The strapped register
+     * values are kept in g_info for diagnostics.
      */
     st = eth_drv_lan937x_get_host_xmii(&xmii0, &xmii1);
     if (st != OK) return st;
     g_info.host_port_xmii_ctrl_0_strap = xmii0;
     g_info.host_port_xmii_ctrl_1_strap = xmii1;
 
-    if ((xmii1 & LAN937X_PORT_MII_SEL_MASK) != LAN937X_PORT_RMII_SEL)
-    {
-        st = lan937x_rmw8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_1),
-                          LAN937X_PORT_MII_SEL_MASK, LAN937X_PORT_RMII_SEL);
-        if (st != OK) return st;
-    }
+    st = lan937x_rmw8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_1),
+                      LAN937X_PORT_MII_SEL_MASK | LAN937X_PORT_RMII_REFCLK_IN | LAN937X_PORT_SPEED_10_100,
+                      LAN937X_PORT_RMII_SEL | LAN937X_PORT_SPEED_10_100);
+    if (st != OK) return st;
 
     st = lan937x_rmw8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_0),
                       LAN937X_PORT_MII_FULL_DUPLEX | LAN937X_PORT_MII_100MBIT,
@@ -413,23 +423,33 @@ status_t eth_drv_lan937x_configure(void)
                       LAN937X_PORT_TAIL_TAG_ENABLE, 0U);
     if (st != OK) return st;
 
-    /* Forwarding state (TX/RX enabled, learning on) for every port */
+    /*
+     * Port 5 (second xMII) is unused. Its pins are strapped RGMII by default,
+     * where it drives a receive clock output (DS Table 3-4). The datasheet has
+     * no RGMII port power-down register, so quiesce it instead: RMII Normal
+     * mode (REFCLK is then an input and no clock is driven out) at 10/100.
+     */
+    st = lan937x_rmw8(LAN937X_PORT_ADDR(LAN937X_PORT_XMII_5, LAN937X_REG_PORT_XMII_CTRL_1),
+                      LAN937X_PORT_MII_SEL_MASK | LAN937X_PORT_RMII_REFCLK_IN | LAN937X_PORT_SPEED_10_100,
+                      LAN937X_PORT_RMII_SEL | LAN937X_PORT_RMII_REFCLK_IN | LAN937X_PORT_SPEED_10_100);
+    if (st != OK) return st;
+
+    /* Forwarding state (TX/RX enabled, learning on) for every port except the
+     * unused port 5, which is blocked so nothing is ever transmitted on it. */
     for (uint8_t port = 1U; port <= LAN937X_NUM_PORTS; port++)
     {
+        uint8_t state = (port == LAN937X_PORT_XMII_5)
+                      ? LAN937X_PORT_LEARN_DISABLE
+                      : (uint8_t)(LAN937X_PORT_TX_ENABLE | LAN937X_PORT_RX_ENABLE);
+
         st = lan937x_rmw8(LAN937X_PORT_ADDR(port, LAN937X_REG_PORT_MSTP_STATE),
                           LAN937X_PORT_TX_ENABLE | LAN937X_PORT_RX_ENABLE | LAN937X_PORT_LEARN_DISABLE,
-                          LAN937X_PORT_TX_ENABLE | LAN937X_PORT_RX_ENABLE);
+                          state);
         if (st != OK) return st;
     }
 
     /* Start the switch fabric */
     return lan937x_rmw8(LAN937X_REG_SW_OPERATION, LAN937X_SW_START, LAN937X_SW_START);
-}
-
-status_t eth_drv_lan937x_set_rmii_clk_sel(bool set)
-{
-    return lan937x_rmw8(LAN937X_PORT_ADDR(LAN937X_HOST_PORT, LAN937X_REG_PORT_XMII_CTRL_1),
-                        LAN937X_PORT_RMII_CLK_SEL, set ? LAN937X_PORT_RMII_CLK_SEL : 0U);
 }
 
 status_t eth_drv_lan937x_get_host_xmii(uint8_t *ctrl_0, uint8_t *ctrl_1)

@@ -2,7 +2,6 @@
 #include "eth_config.h"
 #include "eth_drv_mac.h"
 #include "eth_drv_lan937x.h"
-#include "eth_drv_lan937x_regs.h"
 
 #include "cmsis_os2.h"
 #include "stm32h7xx_hal.h"
@@ -156,34 +155,15 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
 
     /*
      * 3. The STM32 ETH DMA cannot leave reset without the 50 MHz RMII REF_CLK
-     * from the switch. Check for it first; if absent, try the switch's other
-     * RMII clock-select setting before giving up.
+     * from the switch (port 6 is now in RMII Clock mode). Check for it first so
+     * a wiring fault reports as NO_REFCLK instead of a MAC timeout.
      */
     osDelay(2U);
     eth_drv_mac_sample_rmii_inputs(&g_diag.rmii_inputs);
     g_diag.refclk_transitions = g_diag.rmii_inputs.ref_clk_pa1;
-    if (g_diag.refclk_transitions < ETH_MAC_REF_CLK_MIN_TRANSITIONS)
-    {
-        bool strapped_sel = (g_diag.xmii_ctrl_1_strap & LAN937X_PORT_RMII_CLK_SEL) != 0U;
-
-        if (eth_drv_lan937x_set_rmii_clk_sel(!strapped_sel) == OK)
-        {
-            osDelay(2U);
-            eth_drv_mac_sample_rmii_inputs(&g_diag.rmii_inputs_alt);
-            g_diag.refclk_transitions_alt = g_diag.rmii_inputs_alt.ref_clk_pa1;
-            if (g_diag.refclk_transitions_alt >= ETH_MAC_REF_CLK_MIN_TRANSITIONS)
-            {
-                g_diag.rmii_clk_sel_toggled = true;
-            }
-            else
-            {
-                (void)eth_drv_lan937x_set_rmii_clk_sel(strapped_sel);
-            }
-        }
-    }
     (void)eth_drv_lan937x_get_host_xmii(&g_diag.xmii_ctrl_0_final, &g_diag.xmii_ctrl_1_final);
 
-    if ((g_diag.refclk_transitions < ETH_MAC_REF_CLK_MIN_TRANSITIONS) && !g_diag.rmii_clk_sel_toggled)
+    if (g_diag.refclk_transitions < ETH_MAC_REF_CLK_MIN_TRANSITIONS)
     {
         g_diag.result = g_init_result = ETH_LINK_INIT_ERR_NO_REFCLK;
         return g_init_result;

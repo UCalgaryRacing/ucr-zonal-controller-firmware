@@ -4,9 +4,9 @@
 /*
  * Microchip LAN937x (LAN9372) register definitions used by eth_drv_lan937x.
  *
- * Addresses/bit positions cross-checked against the LAN937x datasheet family
- * (DS00003110) and the upstream Linux DSA driver
- * (drivers/net/dsa/microchip/lan937x_reg.h, ksz9477_reg.h, ksz_common.h).
+ * Source: LAN937x Register Definitions (AN4005, DS00004005A) and the
+ * LAN9372/3/4 datasheet (DS00003110G), cross-checked against the upstream
+ * Linux DSA driver (drivers/net/dsa/microchip).
  */
 
 /*============================================================================*/
@@ -38,7 +38,25 @@
 #define LAN937X_REG_SW_INT_MASK__4          0x0014U
 #define LAN937X_POR_READY_INT               (1UL << 25)
 
-#define LAN937X_REG_SW_CFG_STRAP_VAL__4     0x0200U
+#define LAN937X_REG_GLB_OUT_CLK_CTL         0x0103U     /* AN4005 Table 42 */
+#define LAN937X_CLK125_DISABLE              (1U << 1)   /* 1 = CLK125 output disabled */
+#define LAN937X_CLK25_DISABLE               (1U << 0)   /* 1 = CLKO_25M output disabled */
+
+/* Latched configuration straps (AN4005 Table 68: base 0x0200, offset 0x10) */
+#define LAN937X_REG_SW_CFG_STRAP_VAL__4     0x0210U
+#define LAN937X_STRAP_T1_PHY_PWR_DN         (1UL << 16)
+#define LAN937X_STRAP_CASCADE_ID            (1UL << 15)
+#define LAN937X_STRAP_CASCADE_EN            (1UL << 14)
+#define LAN937X_STRAP_RGMII2_MODE_SHIFT     12U         /* 2 bits */
+#define LAN937X_STRAP_RGMII1_MODE_SHIFT     10U         /* 2 bits: 00 RGMII, 01 RMII, 1x MII */
+#define LAN937X_STRAP_MII2_MAC_MODE         (1UL << 9)
+#define LAN937X_STRAP_MII1_MAC_MODE         (1UL << 8)
+#define LAN937X_STRAP_RGMII2_SPD_SEL        (1UL << 7)
+#define LAN937X_STRAP_RGMII1_SPD_SEL        (1UL << 6)
+#define LAN937X_STRAP_IBA_DIS               (1UL << 3)
+#define LAN937X_STRAP_MDIO_EN               (1UL << 2)
+#define LAN937X_STRAP_SW_EN                 (1UL << 1)
+#define LAN937X_STRAP_VPHY_ADD              (1UL << 0)
 
 #define LAN937X_REG_SW_OPERATION            0x0300U
 #define LAN937X_SW_RESET                    (1U << 1)
@@ -75,9 +93,11 @@
 #define LAN937X_PORT_MII_100MBIT            (1U << 4)
 #define LAN937X_PORT_MII_RX_FLOW_CTRL       (1U << 3)
 
+/* AN4005 Table 356. Bit 7 is RESERVED on LAN937x - never write it. */
 #define LAN937X_REG_PORT_XMII_CTRL_1        0x0301U
-#define LAN937X_PORT_RMII_CLK_SEL           (1U << 7)   /* RMII reference clock select (strap default) */
-#define LAN937X_PORT_MII_MAC_MODE           (1U << 2)   /* MII/RMII: 0 = PHY mode, 1 = MAC mode (strap default) */
+#define LAN937X_PORT_SPEED_10_100           (1U << 6)   /* must be 1 for MII/RMII */
+#define LAN937X_PORT_RMII_REFCLK_IN         (1U << 2)   /* RMII: 1 = Normal mode, REFCLK input on RXC;
+                                                           0 = Clock mode, 50 MHz REFCLK generated on TXC */
 #define LAN937X_PORT_MII_SEL_MASK           (0x3U)
 #define LAN937X_PORT_RGMII_SEL              (0x0U)
 #define LAN937X_PORT_RMII_SEL               (0x1U)
