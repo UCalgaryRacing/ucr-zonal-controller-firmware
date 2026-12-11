@@ -36,6 +36,7 @@ static bool g_t1_link_up;
 static bool g_t1_master;
 static uint32_t g_last_heartbeat_ms;
 static uint32_t g_last_link_poll_ms;
+static uint32_t g_last_counter_poll_ms;
 static uint32_t g_now_ms;          /* latest time passed to periodic() */
 
 /*============================================================================*/
@@ -186,6 +187,7 @@ eth_link_init_result_t eth_svc_link_init(void *rx_thread, uint32_t rx_thread_fla
     g_t1_link_up = false;
     g_t1_master = false;
     g_last_heartbeat_ms = 0U;
+    g_last_counter_poll_ms = 0U;
     g_last_link_poll_ms = 0U;
 
     g_diag.result = g_init_result = ETH_LINK_INIT_OK;
@@ -375,6 +377,13 @@ void eth_svc_link_periodic(uint32_t now_ms)
         g_last_link_poll_ms = now_ms;
         g_t1_link_up = eth_drv_lan937x_port_link_up(ETH_CONFIG_T1_LINK_PORT);
         g_t1_master  = g_t1_link_up && eth_drv_lan937x_t1_is_master(ETH_CONFIG_T1_LINK_PORT);
+    }
+
+    if ((now_ms - g_last_counter_poll_ms) >= ETH_LINK_COUNTER_POLL_MS)
+    {
+        g_last_counter_poll_ms = now_ms;
+        (void)eth_drv_lan937x_accumulate_counters(LAN937X_HOST_PORT, &g_diag.host_port);
+        (void)eth_drv_lan937x_accumulate_counters(ETH_CONFIG_T1_LINK_PORT, &g_diag.t1_port);
     }
 
     if ((now_ms - g_last_heartbeat_ms) >= ETH_LINK_HEARTBEAT_PERIOD_MS)

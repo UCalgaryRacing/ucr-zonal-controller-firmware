@@ -75,6 +75,23 @@ status_t eth_drv_lan937x_write8(uint32_t addr, uint8_t value);
 status_t eth_drv_lan937x_write16(uint32_t addr, uint16_t value);
 status_t eth_drv_lan937x_write32(uint32_t addr, uint32_t value);
 
+/* Frame counters for one switch port, accumulated across clear-on-read MIB reads */
+typedef struct
+{
+    uint32_t rx_good;       /* broadcast + multicast + unicast received into the port */
+    uint32_t rx_crc_err;
+    uint32_t rx_symbol_err;
+    uint32_t rx_drop;
+    uint32_t tx_good;       /* broadcast + multicast + unicast sent out of the port */
+    uint32_t tx_drop;
+} lan937x_port_counters_t;
+
+/* Read one MIB counter (clear-on-read). index: LAN937X_MIB_* */
+status_t eth_drv_lan937x_read_mib(uint8_t port, uint8_t index, uint64_t *value);
+
+/* Read the port's MIB counters and add them to *acc. */
+status_t eth_drv_lan937x_accumulate_counters(uint8_t port, lan937x_port_counters_t *acc);
+
 const lan937x_info_t *eth_drv_lan937x_get_info(void);
 
 #endif /* DRIVER_ETH_DRV_LAN937X_H_ */

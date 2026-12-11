@@ -537,6 +537,75 @@ bool eth_drv_lan937x_t1_is_master(uint8_t port)
            ((v & LAN937X_PHY_STAT1000_MS_RESOLVED) != 0U);
 }
 
+status_t eth_drv_lan937x_read_mib(uint8_t port, uint8_t index, uint64_t *value)
+{
+    uint32_t ctl = 0U;
+    uint32_t data = 0U;
+    uint32_t start;
+    status_t st;
+
+    if ((port < 1U) || (port > LAN937X_NUM_PORTS) || (value == NULL))
+    {
+        return ERROR_INVALID_PARAM;
+    }
+
+    st = eth_drv_lan937x_write32(LAN937X_PORT_ADDR(port, LAN937X_REG_PORT_MIB_CTL_STS__4),
+                                 ((uint32_t)index << LAN937X_MIB_INDEX_SHIFT) | LAN937X_MIB_READ_ENABLE);
+    if (st != OK) return st;
+
+    start = HAL_GetTick();
+    do
+    {
+        st = eth_drv_lan937x_read32(LAN937X_PORT_ADDR(port, LAN937X_REG_PORT_MIB_CTL_STS__4), &ctl);
+        if (st != OK) return st;
+        if ((ctl & LAN937X_MIB_READ_ENABLE) == 0U)
+        {
+            break;
+        }
+    } while ((HAL_GetTick() - start) < LAN937X_VPHY_TIMEOUT_MS);
+
+    if ((ctl & LAN937X_MIB_READ_ENABLE) != 0U)
+    {
+        return ERROR_TIMEOUT;
+    }
+
+    st = eth_drv_lan937x_read32(LAN937X_PORT_ADDR(port, LAN937X_REG_PORT_MIB_DATA__4), &data);
+    if (st != OK) return st;
+
+    *value = ((uint64_t)(ctl & LAN937X_MIB_VALUE_HI_MASK) << 32) | data;
+    return OK;
+}
+
+status_t eth_drv_lan937x_accumulate_counters(uint8_t port, lan937x_port_counters_t *acc)
+{
+    static const uint8_t k_idx[] = {
+        LAN937X_MIB_RX_BROADCAST, LAN937X_MIB_RX_MULTICAST, LAN937X_MIB_RX_UNICAST,
+        LAN937X_MIB_RX_CRC_ERR, LAN937X_MIB_RX_SYMBOL_ERR, LAN937X_MIB_RX_DROP,
+        LAN937X_MIB_TX_BROADCAST, LAN937X_MIB_TX_MULTICAST, LAN937X_MIB_TX_UNICAST,
+        LAN937X_MIB_TX_DROP
+    };
+    uint64_t v[sizeof(k_idx)];
+
+    if (acc == NULL)
+    {
+        return ERROR_INVALID_PARAM;
+    }
+
+    for (uint32_t i = 0; i < sizeof(k_idx); i++)
+    {
+        status_t st = eth_drv_lan937x_read_mib(port, k_idx[i], &v[i]);
+        if (st != OK) return st;
+    }
+
+    acc->rx_good       += (uint32_t)(v[0] + v[1] + v[2]);
+    acc->rx_crc_err    += (uint32_t)v[3];
+    acc->rx_symbol_err += (uint32_t)v[4];
+    acc->rx_drop       += (uint32_t)v[5];
+    acc->tx_good       += (uint32_t)(v[6] + v[7] + v[8]);
+    acc->tx_drop       += (uint32_t)v[9];
+    return OK;
+}
+
 const lan937x_info_t *eth_drv_lan937x_get_info(void)
 {
     return &g_info;

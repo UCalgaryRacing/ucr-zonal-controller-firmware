@@ -32,6 +32,7 @@
 #include "com_typ_common.h"
 #include "eth_svc_link_ids.h"
 #include "eth_drv_mac.h"
+#include "eth_drv_lan937x.h"
 
 #define ETH_LINK_ETHERTYPE              0x88B5U
 #define ETH_LINK_PROTOCOL_VERSION       1U
@@ -40,6 +41,7 @@
 
 #define ETH_LINK_HEARTBEAT_PERIOD_MS    100U
 #define ETH_LINK_PEER_TIMEOUT_MS        500U
+#define ETH_LINK_COUNTER_POLL_MS        1000U
 #define ETH_LINK_NUM_MSG_IDS            64U     /* msg_id range 0x00..0x3F */
 
 typedef enum
@@ -157,6 +159,14 @@ typedef struct
     uint8_t  xmii_ctrl_1_final;
     uint32_t refclk_transitions;         /* PA1 REF_CLK edges in the sample window (0 = no clock) */
     eth_mac_rmii_activity_t rmii_inputs; /* edges on every switch->MCU RMII line */
+
+    /*
+     * Switch frame counters, refreshed every ETH_LINK_COUNTER_POLL_MS.
+     * host_port = port 6 (RMII to this MCU): rx = from MCU, tx = to MCU.
+     * t1_port   = inter-controller T1 port:  rx = from cable, tx = to cable.
+     */
+    lan937x_port_counters_t host_port;
+    lan937x_port_counters_t t1_port;
     status_t mac_status;                 /* eth_drv_mac_init() return value */
 } eth_link_diag_t;
 

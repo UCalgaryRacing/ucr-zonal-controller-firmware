@@ -107,6 +107,26 @@
 #define LAN937X_REG_PORT_MAC_CTRL_1         0x0401U
 #define LAN937X_PORT_BACK_PRESSURE          (1U << 3)
 
+/* Per-port MIB counters, indirect access (AN4005 Table 384/385, DS Table 4-4).
+ * Counters are clear-on-read. */
+#define LAN937X_REG_PORT_MIB_CTL_STS__4     0x0500U
+#define LAN937X_MIB_COUNT_VALID             (1UL << 30)
+#define LAN937X_MIB_READ_ENABLE             (1UL << 25)
+#define LAN937X_MIB_INDEX_SHIFT             16U
+#define LAN937X_MIB_VALUE_HI_MASK           0xFUL       /* counter bits [35:32] */
+#define LAN937X_REG_PORT_MIB_DATA__4        0x0504U
+
+#define LAN937X_MIB_RX_SYMBOL_ERR           0x05U
+#define LAN937X_MIB_RX_CRC_ERR              0x06U
+#define LAN937X_MIB_RX_BROADCAST            0x0AU
+#define LAN937X_MIB_RX_MULTICAST            0x0BU
+#define LAN937X_MIB_RX_UNICAST              0x0CU
+#define LAN937X_MIB_TX_BROADCAST            0x18U
+#define LAN937X_MIB_TX_MULTICAST            0x19U
+#define LAN937X_MIB_TX_UNICAST              0x1AU
+#define LAN937X_MIB_RX_DROP                 0x82U
+#define LAN937X_MIB_TX_DROP                 0x83U
+
 #define LAN937X_REG_PORT_VLAN_MEMBERSHIP__4 0x0A04U
 
 #define LAN937X_REG_PORT_MSTP_STATE         0x0B04U
