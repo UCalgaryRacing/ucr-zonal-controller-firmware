@@ -37,7 +37,13 @@
 /*
  * Each descriptor is padded to one 32-byte cache line so cache maintenance on
  * one descriptor can never clobber a neighbour. The DMA is told to skip the
- * 16 bytes of padding via DMACCR.DSL (units of the 64-bit AXI bus width).
+ * 16 bytes of padding via DMACCR.DSL.
+ *
+ * DSL counts in units of the ETH DMA master bus width, which is 32 bits on
+ * the STM32H7 (ST's HAL uses 24-byte descriptors with DSL = 2 for the same
+ * reason). Getting this wrong makes the DMA walk the ring with the wrong
+ * stride: it finds a non-owned "descriptor" in the padding and stalls after
+ * the first frame.
  */
 typedef struct
 {
@@ -48,7 +54,10 @@ typedef struct
     uint32_t pad[4];
 } eth_dma_desc_t;
 
-#define ETH_MAC_DESC_SKIP_DWORDS    ((sizeof(eth_dma_desc_t) - 16U) / 8U)
+#define ETH_MAC_DESC_SKIP_WORDS     ((sizeof(eth_dma_desc_t) - 16U) / 4U)
+
+_Static_assert(sizeof(eth_dma_desc_t) == 32U, "ETH descriptor must be one 32-byte cache line");
+_Static_assert(ETH_MAC_DESC_SKIP_WORDS == 4U, "DSL must skip the 16 padding bytes (4 x 32-bit words)");
 
 /*
  * DMA-visible memory. The ETH DMA cannot reach DTCM; with the current linker
@@ -271,7 +280,7 @@ status_t eth_drv_mac_init(const uint8_t mac_addr[ETH_MAC_ADDR_LEN], eth_mac_rx_n
 
     /* DMA bus mode: fixed burst, address-aligned beats */
     ETH->DMASBMR = ETH_DMASBMR_AAL | ETH_DMASBMR_FB;
-    ETH->DMACCR  = (ETH_MAC_DESC_SKIP_DWORDS << ETH_DMACCR_DSL_Pos) & ETH_DMACCR_DSL;
+    ETH->DMACCR  = (ETH_MAC_DESC_SKIP_WORDS << ETH_DMACCR_DSL_Pos) & ETH_DMACCR_DSL;
     ETH->DMACTCR = (32UL << ETH_DMACTCR_TPBL_Pos) & ETH_DMACTCR_TPBL;
     ETH->DMACRCR = ((32UL << ETH_DMACRCR_RPBL_Pos) & ETH_DMACRCR_RPBL) |
                    ((ETH_MAC_BUF_SIZE << ETH_DMACRCR_RBSZ_Pos) & ETH_DMACRCR_RBSZ);
