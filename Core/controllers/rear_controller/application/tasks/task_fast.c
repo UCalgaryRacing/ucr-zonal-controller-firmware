@@ -1,6 +1,7 @@
 #include "task_fast.h"
 #include "cmsis_os2.h"
 
+#include "../../../../shared/service/instrumentation/ins_svc_ads124s18.h"
 #include "tcu_data.h"
 #include "tcu_svc_can_route.h"
 #include "mcu_config.h"
@@ -42,7 +43,6 @@
 #include "ins_svc_wheel_speed.h"
 #include "ins_svc_pot.h"
 #include "ins_svc_thermistors.h"
-#include "ins_svc_ads124s08.h"
 
 static const uint32_t period = 10;
 static uint32_t nextWakeTime;

@@ -6,8 +6,8 @@
 #include "stm32h753xx.h"
 #include "stm32h7xx_hal.h"
 
+#include "../../../../shared/driver/instrumentation/ins_drv_ads124s18_regs.h"
 #include "ins_config_sensor_id.h"
-#include "ins_drv_ads124s08_regs.h"
 
 /*============================================================================*/
 /* Wheel Speed: used for MCU V1.0 wheel speed implementation                  */

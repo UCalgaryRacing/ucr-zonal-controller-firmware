@@ -2,6 +2,10 @@
 #include "cmsis_os2.h"
 #include "task_test.h"
 #include "cmsis_os2.h"
+
+#include "../../../../shared/driver/instrumentation/ins_drv_ads124s18.h"
+#include "../../../../shared/driver/instrumentation/ins_drv_ads124s18_regs.h"
+#include "../../../../shared/service/instrumentation/ins_svc_ads124s18.h"
 #include "can_svc_can.h"
 #include "acu_data.h"
 
@@ -11,10 +15,7 @@
 #include "ins_data.h"
 #include "ins_svc_wheel_speed.h"
 #include "ins_svc_pot.h"
-#include "ins_svc_ads124s08.h"
-#include "ins_drv_ads124s08_regs.h"
 #include "ins_config_pinout.h"
-#include "ins_drv_ads124s08.h"
 
 
 static const uint32_t period = 10;

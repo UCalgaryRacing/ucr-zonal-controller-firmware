@@ -8,8 +8,9 @@
  * 
  */
 
-#include "ins_drv_ads124s08_regs.h"
 #include "ins_config.h"
+
+#include "../../../../shared/driver/instrumentation/ins_drv_ads124s18_regs.h"
 #include "ins_config_pinout.h"
 
 

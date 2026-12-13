@@ -1,6 +1,6 @@
 #include "ins_svc_thermistors.h"
 #include "ins_data.h"
-#include "ins_svc_ads124s08.h"
+#include "ins_svc_ads124s18.h"
 
 // TODO: call this coolant temp instead of thermistors? 
 

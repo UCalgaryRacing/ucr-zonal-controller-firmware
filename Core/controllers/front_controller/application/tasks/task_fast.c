@@ -1,6 +1,7 @@
 #include "task_fast.h"
 #include "cmsis_os2.h"
 
+#include "../../../../shared/service/instrumentation/ins_svc_ads124s18.h"
 #include "tcu_data.h"
 #include "mcu_svc_analog.h"
 #include "tcu_svc_pedals.h"
@@ -30,7 +31,6 @@
 #include "prm_svc_channel.h"
 #include "prm_channel_types.h"
 
-#include "ins_svc_ads124s08.h"
 #include "ins_svc_pot.h"
 #include "ins_svc_logging.h"
 #include "ins_svc_wheel_speed.h"

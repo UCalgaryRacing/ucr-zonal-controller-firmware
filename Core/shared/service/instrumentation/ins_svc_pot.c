@@ -1,6 +1,6 @@
 #include "ins_svc_pot.h"
 #include "ins_data.h"
-#include "ins_svc_ads124s08.h"
+#include "ins_svc_ads124s18.h"
 
 //static float ins_svc_pots_steering_voltage_to_angle(float voltage)
 //{
